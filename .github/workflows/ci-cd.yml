@@ -55,7 +55,7 @@ jobs:
       
       # Étape 8: Télécharger le rapport de couverture
       - name: Upload coverage report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-report
           path: coverage.xml
@@ -99,7 +99,7 @@ jobs:
       
       # Étape 4: Télécharger l'image comme artefact
       - name: Save Docker image as artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v6
         with:
           name: docker-image
           path: /tmp/image.tar
