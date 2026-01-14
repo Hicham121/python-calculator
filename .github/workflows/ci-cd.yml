@@ -138,7 +138,7 @@ jobs:
       # Étape 4: Créer un release GitHub (optionnel)
       - name: Créer une release GitHub
         if: success()
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
