@@ -1,0 +1,153 @@
+name: Python CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  # Permet de déclencher manuellement depuis l'interface GitHub
+  workflow_dispatch:
+
+jobs:
+  # JOB 1: Tests et Qualité de Code
+  test-and-lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+      # Étape 1: Récupérer le code
+      - name: Checkout du code
+        uses: actions/checkout@v4
+      
+      # Étape 2: Configurer Python
+      - name: Configuration Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      # Étape 3: Installer les dépendances
+      - name: Installation des dépendances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      # Étape 4: Linter le code avec flake8
+      - name: Vérification du style de code (flake8)
+        run: |
+          # Ignorer certaines erreurs pour cet exemple
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      
+      # Étape 5: Formater le code avec black (vérification seulement)
+      - name: Vérification du formatage (black)
+        run: |
+          black --check .
+      
+      # Étape 6: Exécuter les tests unitaires
+      - name: Exécution des tests
+        run: |
+          python -m pytest test_calculator.py -v
+      
+      # Étape 7: Générer un rapport de couverture
+      - name: Rapport de couverture des tests
+        run: |
+          python -m pytest --cov=. --cov-report=xml
+      
+      # Étape 8: Télécharger le rapport de couverture
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v3
+        with:
+          name: coverage-report
+          path: coverage.xml
+          retention-days: 30
+  
+  # JOB 2: Build Docker Image
+  build-docker:
+    needs: test-and-lint  # S'exécute seulement si les tests réussissent
+    runs-on: ubuntu-latest
+    # Ne build que sur la branche main
+    if: github.ref == 'refs/heads/main'
+    
+    permissions:
+      contents: read
+      packages: write
+    
+    steps:
+      # Étape 1: Récupérer le code
+      - name: Checkout du code
+        uses: actions/checkout@v4
+      
+      # Étape 2: Login à GitHub Container Registry
+      - name: Login à GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      
+      # Étape 3: Build et push l'image Docker
+      - name: Build et push l'image Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      
+      # Étape 4: Télécharger l'image comme artefact
+      - name: Save Docker image as artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: docker-image
+          path: /tmp/image.tar
+        if: always()
+  
+  # JOB 3: Déploiement (exemple simple)
+  deploy:
+    needs: build-docker
+    runs-on: ubuntu-latest
+    # Environnement de déploiement
+    environment: production
+    
+    steps:
+      # Étape 1: Notification de début
+      - name: Début du déploiement
+        run: echo "🚀 Début du déploiement..."
+      
+      # Étape 2: Simuler un déploiement
+      - name: Simulation de déploiement
+        run: |
+          echo "Application: ${{ github.repository }}"
+          echo "Version: ${{ github.sha }}"
+          echo "URL: https://github.com/${{ github.repository }}"
+          echo "✅ Déploiement simulé avec succès!"
+      
+      # Étape 3: Notifier (exemple avec webhook)
+      - name: Envoyer une notification
+        if: success()
+        run: |
+          echo "📣 Déploiement réussi!"
+          # Ici, vous pourriez appeler un webhook Slack, Discord, etc.
+          # curl -X POST -H "Content-Type: application/json" \
+          #   -d '{"text":"Déploiement réussi!"}' \
+          #   ${{ secrets.WEBHOOK_URL }}
+      
+      # Étape 4: Créer un release GitHub (optionnel)
+      - name: Créer une release GitHub
+        if: success()
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Release v1.0.${{ github.run_number }}
+          body: |
+            Déploiement automatique du commit ${{ github.sha }}
+            
+            ### Changes
+            - Calculatrice Python
+            - Tests unitaires
+            - Pipeline CI/CD
+          draft: false
+          prerelease: false
