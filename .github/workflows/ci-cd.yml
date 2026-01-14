@@ -16,7 +16,7 @@ jobs:
     steps:
       # Étape 1: Récupérer le code
       - name: Checkout du code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       
       # Étape 2: Configurer Python
       - name: Configuration Python
@@ -75,7 +75,7 @@ jobs:
     steps:
       # Étape 1: Récupérer le code
       - name: Checkout du code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       
       # Étape 2: Login à GitHub Container Registry
       - name: Login à GitHub Container Registry
